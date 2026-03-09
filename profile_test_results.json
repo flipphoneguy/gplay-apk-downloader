@@ -1,0 +1,118 @@
+{
+  "1Z.properties": {
+    "name": "Samsung S20+",
+    "auth": false
+  },
+  "7M.properties": {
+    "name": "Google Play Games on PC",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "8r.properties": {
+    "name": "Google Pixel Tablet",
+    "auth": false
+  },
+  "B1.properties": {
+    "name": "Galaxy S25 Ultra",
+    "auth": false
+  },
+  "D2.properties": {
+    "name": "Samsung F34 5G",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "F-.properties": {
+    "name": "Nokia 1.3",
+    "auth": false
+  },
+  "Fj.properties": {
+    "name": "Xiaomi Mi A1",
+    "auth": false
+  },
+  "Gb.properties": {
+    "name": "BRAVIA VU2",
+    "auth": false
+  },
+  "Gj.properties": {
+    "name": "Samsung A13 5G",
+    "auth": false
+  },
+  "HE.properties": {
+    "name": "Redmi Note 12 4G",
+    "auth": false
+  },
+  "Hb.properties": {
+    "name": "Redmi 7",
+    "auth": false
+  },
+  "IV.properties": {
+    "name": "Realme 5 Pro",
+    "auth": false
+  },
+  "L8.properties": {
+    "name": "reloaded_beryllium",
+    "auth": false
+  },
+  "Pv.properties": {
+    "name": "Google Pixel 9a",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "VP.properties": {
+    "name": "Nothing Phone(1)",
+    "auth": false
+  },
+  "XK.properties": {
+    "name": "Samsung J5 Prime",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "Yc.properties": {
+    "name": "OnePlus8Pro_EEA",
+    "auth": false
+  },
+  "b2.properties": {
+    "name": "Google Pixel 9 Pro Fold",
+    "auth": false
+  },
+  "eV.properties": {
+    "name": "Xperia 5 Dual",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "iq.properties": {
+    "name": "Oppo R17",
+    "auth": true,
+    "apps": {
+      "com.chase.sig.android": 200,
+      "com.google.android.youtube": 200
+    }
+  },
+  "lv.properties": {
+    "name": "Xiaomi 11 Lite 5G NE",
+    "auth": false
+  },
+  "p6.properties": {
+    "name": "Huawei Mate 20",
+    "auth": false
+  },
+  "wD.properties": {
+    "name": "Realme 5i",
+    "auth": false
+  }
+}
