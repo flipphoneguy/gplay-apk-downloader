@@ -10,23 +10,29 @@ check_port() {
 
 if check_port "$PORT"; then
     echo "Port $PORT is already in use."
-    while true; do
-        read -p "Enter a port to start the server on (blank to cancel): " INPUT_PORT
-        if [ -z "$INPUT_PORT" ]; then
-            echo "Aborting start; no free port selected."
-            exit 1
-        fi
-        if ! [[ "$INPUT_PORT" =~ ^[0-9]+$ ]]; then
-            echo "Please enter a numeric port."
-            continue
-        fi
-        PORT="$INPUT_PORT"
-        if check_port "$PORT"; then
-            echo "Port $PORT is also in use. Try another."
-            continue
-        fi
-        break
-    done
+    # Only prompt interactively if stdin is a terminal
+    if [ -t 0 ]; then
+        while true; do
+            read -p "Enter a port to start the server on (blank to cancel): " INPUT_PORT
+            if [ -z "$INPUT_PORT" ]; then
+                echo "Aborting start; no free port selected."
+                exit 1
+            fi
+            if ! [[ "$INPUT_PORT" =~ ^[0-9]+$ ]]; then
+                echo "Please enter a numeric port."
+                continue
+            fi
+            PORT="$INPUT_PORT"
+            if check_port "$PORT"; then
+                echo "Port $PORT is also in use. Try another."
+                continue
+            fi
+            break
+        done
+    else
+        echo "Non-interactive mode: set PORT env variable to use a different port."
+        exit 1
+    fi
 fi
 
 source "$SCRIPT_DIR/.venv/bin/activate"
