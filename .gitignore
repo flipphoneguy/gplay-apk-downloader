@@ -7,4 +7,5 @@ __pycache__/
 nohup.out
 analysis/
 server.log
+gunicorn.ctl
 profile_test_results.json

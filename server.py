@@ -65,7 +65,15 @@ DETAILS_URL = f'{FDFE_URL}/details'
 # Server-side auth cache files (per architecture)
 from pathlib import Path
 from contextlib import contextmanager
-import fcntl
+
+# fcntl is available on Linux/macOS and on Termux (Android).
+# Wrap the import so the server still starts on platforms that lack it
+# (e.g. Windows), falling back to a no-op lock in that case.
+try:
+    import fcntl
+    HAS_FCNTL = True
+except ImportError:
+    HAS_FCNTL = False
 
 AUTH_CACHE_DIR = Path.home()
 AUTH_CACHE_FILES = {
@@ -76,7 +84,15 @@ AUTH_CACHE_FILES = {
 
 @contextmanager
 def file_lock(file_path, exclusive=True):
-    """Context manager for file locking (prevents race conditions)."""
+    """Context manager for file locking (prevents race conditions).
+
+    Uses fcntl on Linux/Termux.  Falls back to a no-op on platforms that
+    don't provide fcntl (e.g. Windows) — acceptable for single-user use.
+    """
+    if not HAS_FCNTL:
+        yield
+        return
+
     lock_path = Path(str(file_path) + '.lock')
     lock_fd = None
     try:
@@ -1128,7 +1144,9 @@ import uuid
 # Configuration
 TEMP_APK_DIR = Path(tempfile.gettempdir()) / 'gplay_apks'
 TEMP_APK_TTL = 600  # 10 minutes
-MAX_TEMP_STORAGE_MB = 2048  # 2GB max temp storage
+# Default 512 MB on Termux (phones have less storage than servers).
+# Set MAX_TEMP_STORAGE_MB env var to override (e.g. export MAX_TEMP_STORAGE_MB=2048).
+MAX_TEMP_STORAGE_MB = int(os.environ.get('MAX_TEMP_STORAGE_MB', '1024'))
 TEMP_APK_DIR.mkdir(exist_ok=True)
 
 # Registry for temp files (lightweight - just metadata, not file content)

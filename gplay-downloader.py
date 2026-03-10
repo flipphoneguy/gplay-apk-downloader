@@ -129,6 +129,10 @@ def sign_apk(apk_path):
 
     if result.returncode == 0 and os.path.exists(signed_path):
         os.replace(signed_path, apk_path)
+        # apksigner also writes a <output>.idsig sidecar file — clean it up
+        idsig_path = signed_path + '.idsig'
+        if os.path.exists(idsig_path):
+            os.remove(idsig_path)
         return True
     else:
         print(f"Warning: Signing failed: {result.stderr}")
@@ -439,6 +443,113 @@ def cmd_info(args):
         return 1
 
 
+
+def _pm_error(output):
+    """Print a helpful error message based on pm output."""
+    print(f"Install failed: {output or '(no output)'}")
+    if 'command not found' in output.lower():
+        print("Error: sudo or pm not found.")
+        print("Make sure your device is rooted and tsu is installed: pkg install tsu")
+    elif 'Permission denied' in output or 'INSTALL_FAILED_USER_RESTRICTED' in output:
+        print("Error: permission denied.")
+        print("Grant root access to Termux when prompted, or via ADB:")
+        print("  adb shell pm grant com.termux android.permission.INSTALL_PACKAGES")
+    else:
+        print("Check that your device is rooted and tsu is installed: pkg install tsu")
+
+
+def pm_install(apk_paths):
+    """Install one or more APKs via Android's package manager (pm).
+
+    Single APK:
+      sudo pm install -r <apk>
+
+    Split APKs (session-based — the correct on-device method):
+      sudo pm install-create -r          -> prints "Success: created install session [ID]"
+      sudo pm install-write <ID> 0 <base.apk>
+      sudo pm install-write <ID> 1 <split1.apk>
+      ...
+      sudo pm install-commit <ID>        -> prints "Success"
+
+    Requires root (tsu): pkg install tsu
+    """
+    if not apk_paths:
+        print("pm_install: no APK paths provided")
+        return False
+
+    if not shutil.which('pm'):
+        print("Error: 'pm' not found in PATH.")
+        print("Make sure /system/bin is accessible from Termux.")
+        return False
+
+    paths_str = [str(p) for p in apk_paths]
+
+    # --- Single APK: simple install ---
+    if len(paths_str) == 1:
+        print(f"Installing {paths_str[0]}...")
+        result = subprocess.run(
+            ['sudo', 'pm', 'install', '-r', paths_str[0]],
+            capture_output=True, text=True
+        )
+        output = (result.stdout + result.stderr).strip()
+        if result.returncode == 0 and 'Success' in output:
+            print("Install successful!")
+            return True
+        _pm_error(output)
+        return False
+
+    # --- Multiple APKs: install session ---
+    print(f"Installing {len(paths_str)} APKs via pm install session...")
+
+    # Step 1: create session
+    result = subprocess.run(
+        ['sudo', 'pm', 'install-create', '-r'],
+        capture_output=True, text=True
+    )
+    output = (result.stdout + result.stderr).strip()
+
+    # pm prints: "Success: created install session [1234567890]"
+    import re
+    session_match = re.search(r'\[(\d+)\]', output)
+    if result.returncode != 0 or not session_match:
+        print(f"Failed to create install session: {output or '(no output)'}")
+        _pm_error(output)
+        return False
+
+    session_id = session_match.group(1)
+    print(f"  Created session [{session_id}]")
+
+    # Step 2: write each APK into the session
+    for idx, apk in enumerate(paths_str):
+        print(f"  Writing [{idx}] {apk}...")
+        result = subprocess.run(
+            ['sudo', 'pm', 'install-write', session_id, str(idx), apk],
+            capture_output=True, text=True
+        )
+        output = (result.stdout + result.stderr).strip()
+        if result.returncode != 0 or 'Success' not in output:
+            print(f"  Failed to write APK {idx} to session: {output or '(no output)'}")
+            # Abandon the session so it doesn't linger
+            subprocess.run(['sudo', 'pm', 'install-abandon', session_id],
+                           capture_output=True)
+            _pm_error(output)
+            return False
+
+    # Step 3: commit the session
+    print(f"  Committing session [{session_id}]...")
+    result = subprocess.run(
+        ['sudo', 'pm', 'install-commit', session_id],
+        capture_output=True, text=True
+    )
+    output = (result.stdout + result.stderr).strip()
+    if result.returncode == 0 and 'Success' in output:
+        print("Install successful!")
+        return True
+
+    _pm_error(output)
+    return False
+
+
 def cmd_download(args):
     """Download APK."""
     auth = load_auth()
@@ -448,6 +559,7 @@ def cmd_download(args):
     package = args.package
     arch = ARCH_MAP.get(args.arch, 'arm64-v8a') if args.arch else 'arm64-v8a'
     should_merge = args.merge
+    should_install = getattr(args, 'install', False)
 
     print(f"Preparing to download: {package}")
     print(f"Architecture: {arch}")
@@ -604,12 +716,31 @@ def cmd_download(args):
 
                 print()
                 print(f"Final APK: {merged_filepath}")
+
+                # Install merged APK if requested
+                if should_install:
+                    pm_install([merged_filepath])
             except Exception as e:
                 print(f"Merge failed: {e}")
                 print("Individual APK files have been kept.")
+                # Still attempt install of the individual files if user asked
+                if should_install and split_files:
+                    all_apks = [filepath] + split_files
+                    print("Attempting split install of unmerged APKs...")
+                    pm_install(all_apks)
         elif not split_files:
             print()
             print("No splits - APK has original signature")
+            # Single APK install
+            if should_install:
+                pm_install([filepath])
+        else:
+            # Has splits but merge not requested — do a split install
+            if should_install:
+                print()
+                all_apks = [filepath] + split_files
+                print(f"Installing {len(all_apks)} APKs via pm install-multiple...")
+                pm_install(all_apks)
 
         print()
         print("Download complete!")
@@ -1049,6 +1180,11 @@ Examples:
                                 help='Download for both ARM64 and ARMv7')
     download_parser.add_argument('--all-locales', action='store_true',
                                 help='Download all language splits (en, he, fr)')
+    download_parser.add_argument('-i', '--install', action='store_true',
+                                help='Install APK(s) after download via Android pm. '
+                                     'Single APK: pm install -r. '
+                                     'Split APKs (no --merge): pm install-multiple -r. '
+                                     'Merged APK (with --merge): pm install -r on merged file.')
 
     args = parser.parse_args()
 
